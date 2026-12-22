@@ -1,0 +1,186 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>MEDTRACK</title>
+<meta name="claude:search" content="Dashboard belajar mahasiswa kedokteran: progres materi per blok, checklist, timer belajar, review berkala, dan penyimpanan file.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"><style>
+:root{--bg:#FAF9F7;--card:#fff;--tx:#34343A;--mu:#706c75;--line:#EADFE2;--rose:#C98798;--blush:#F3DDE3;--wine:#8F5265;--teal:#729A96;--mint:#e3efed;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+:root.d{--bg:#1d1a1e;--card:#27232a;--tx:#eee8ea;--mu:#aea6b0;--line:#403841;--blush:#47323a;--wine:#e3aebd;--mint:#263a38}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.55 "Plus Jakarta Sans",system-ui,sans-serif}
+#nav{position:fixed;top:env(safe-area-inset-top,0);bottom:0;left:0;width:224px;overflow-y:auto;background:var(--card);border-right:1px solid var(--line);padding:14px;z-index:5}
+#nav button{display:flex;gap:10px;align-items:center;width:100%;border:0;text-align:left}#nav small{display:block;margin:14px 10px 4px}
+#wrap{margin-left:224px}.mini #nav{width:62px;padding:8px}.mini #nav span,.mini #nav small{display:none}.mini #wrap{margin-left:62px}
+header{display:flex;gap:10px;align-items:center;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--line)}header input{flex:1;min-width:0}
+main{max-width:1120px;margin:auto;padding:20px 24px}h1{font-size:23px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px}
+svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;max-width:100%}button{cursor:pointer}
+button.on{background:var(--blush);color:var(--wine);font-weight:600}.p{background:var(--rose);border-color:var(--rose);color:#2b161d;font-weight:600}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 1px 3px #8f52650d}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}.g .c{margin:0;text-align:left}b.n{font-size:28px;display:block}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:start}
+.bar{height:6px;background:var(--blush);border-radius:4px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:var(--rose)}
+.r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}small{color:var(--mu)}textarea{width:100%;min-height:90px}a{color:var(--teal)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;width:100%;text-align:left;margin:6px 0;padding:11px 14px}.row>span:first-child{flex:1;min-width:180px}.row .bar{width:80px}
+.tag{font-size:12px;border-radius:6px;padding:1px 8px;background:var(--blush)}.ok{background:var(--mint)}
+.chart{display:flex;gap:8px;align-items:flex-end;height:130px}.chart div{flex:1;text-align:center;font-size:11px}.chart i{display:block;background:var(--rose);border-radius:6px 6px 2px 2px;min-height:4px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal button{min-height:54px;padding:4px}
+.av{width:40px;height:40px;border-radius:50%;object-fit:cover;background:var(--blush);display:grid;place-items:center;font-weight:700}
+#toast{position:fixed;right:16px;bottom:16px;background:var(--mint);border-radius:10px;padding:8px 14px}#toast:empty{display:none}
+@media(max-width:760px){#nav{transform:translateX(-100%)}.mini #nav{transform:none;width:224px;padding:14px}.mini #nav span{display:inline}.mini #nav small{display:block}#wrap,.mini #wrap{margin:0}.two{grid-template-columns:1fr}header,main{padding-left:12px;padding-right:12px}}
+</style></head><body><aside id="nav"></aside><div id="wrap"><header id="top"></header><main id="m">Memuat data…</main></div><div id="toast" role="status"></div>
+<script src="config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="adapter.js"></script><script>
+const SEED={"blocks":[],"skipped":[]},$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const day=(d=new Date)=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),v=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${v}`},add=n=>{let d=new Date;d.setDate(d.getDate()+n);return day(d)},uid=()=>crypto.randomUUID();
+let col,assets,dl,B={},M={sessions:[],int:[1,3,7,14,30],goal:120},view='dash',cur,open,T=null,q='',chain=Promise.resolve();
+const list=()=>Object.values(B).sort((a,b)=>key(a)-key(b)),all=()=>list().flatMap(b=>b.items.map(x=>[b,x]));
+const prog=(b,x)=>{let k=b.cols[x.cat]||[];return k.length?k.filter(c=>x.checks[c]).length/k.length:0};
+const pct=a=>{let d=0,t=0;for(let [b,x] of a){let k=b.cols[x.cat]||[];t+=k.length;d+=k.filter(c=>x.checks[c]).length}return t?Math.round(d/t*100):0};
+const stat=(b,x)=>x.confirm?'Perlu konfirmasi':x.again?'Need review':prog(b,x)==1?'Completed':prog(b,x)?'In progress':'Not started';
+const bar=p=>`<div class="bar"><i style="width:${p}%"></i></div>`;
+function save(id){let data=JSON.parse(JSON.stringify(id=='meta'?M:B[id]||null));chain=chain.then(()=>data?col.doc(id).set(data):col.doc(id).delete()).then(()=>{$('#toast').textContent='Tersimpan';setTimeout(()=>$('#toast').textContent='',1500)}).catch(e=>alertBox('Gagal menyimpan: '+(e.message||e.code)))}
+function alertBox(t){$('#m').insertAdjacentHTML('afterbegin',`<div class="c" role="alert">${esc(t)}</div>`)}
+function sel(k,v,o){return `<select data-f="${k}">${o.map(s=>`<option ${s==v?'selected':''}>${s}</option>`).join('')}</select>`}
+function detail(b,x){return `<div data-b="${b.id}" data-x="${x.id}">${x.confirm?`<p class="tag">Belum dipindahkan, tercentang di data lama: ${x.confirm.map(esc).join(', ')}. Centang yang sesuai, lalu <button data-a="confirmed">tandai sudah dicek</button></p>`:''}<div class="r">${b.cols[x.cat].map(c=>`<label><input type="checkbox" data-k="${esc(c)}" ${x.checks[c]?'checked':''}> ${esc(c)}</label>`).join('')}<label><input type="checkbox" data-f="again" ${x.again?'checked':''}> Perlu review</label></div>
+<div class="r">Kesulitan ${sel('diff',x.diff||'Medium',['Easy','Medium','Hard'])} Prioritas ${sel('pri',x.pri||'Medium',['Low','Medium','High'])} Paham ${sel('und',x.und||'-',['-',1,2,3,4,5])}</div>
+<div class="r">Deadline <input type="date" data-f="dead" value="${x.dead||''}"><small>Belajar ${mins(M.sessions.filter(s=>s.x==x.id))} menit. Review ${x.rev||0}x${x.due?', berikutnya '+x.due:''}</small></div>
+<textarea data-f="note" placeholder="Catatan pribadi">${esc(x.note)}</textarea>
+<div class="r">${(x.links||[]).map((l,i)=>/^https:\/\//.test(l)?`<a href="${esc(l)}" target="_blank" rel="noopener">Tautan ${i+1}</a>`:'').join('')}${(x.files||[]).map(f=>`<span><a href="/_blob/${esc(f.id)}" target="_blank">${esc(f.name)}</a> <button data-a="unfile" data-i="${f.id}" aria-label="Hapus file">×</button></span>`).join('')}</div>
+<div class="r">${assets?'<label>Unggah file <input type="file" data-up></label>':''}<button class="p" data-a="review">Review selesai</button><button data-a="study">Mulai timer</button><button data-a="renx">Ubah judul</button><button data-a="delx">Hapus materi</button></div></div>`}
+const mins=a=>Math.round(a.reduce((s,x)=>s+x.sec,0)/60);
+const IC={dash:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',cal:'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',today:'M5 12l4 4L19 6',blocks:'M5 4h14v16H5zM9 4v16',track:'M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1',timer:'M12 7v6l4 2M12 4a9 9 0 100 18 9 9 0 000-18',review:'M20 11a8 8 0 10-2 7M20 5v6h-6',osce:'M6 3v6a5 5 0 0010 0V3M11 14v2a4 4 0 008 0v-3',lib:'M3 6h6l2 2h10v11H3z',notes:'M6 3h9l4 4v14H6zM9 12h7M9 16h7',fav:'M12 4l2.5 5 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z',stats:'M4 20V10M10 20V4M16 20v-7M22 20H2',profile:'M12 4a4 4 0 100 8 4 4 0 000-8M5 21c0-7 14-7 14 0',set:'M4 7h16M4 17h16M9 4v6M15 14v6',menu:'M4 6h16M4 12h16M4 18h16'};
+const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
+const NAV=[['Overview',['dash','Dashboard'],['cal','My Calendar'],['today',"Today's Tasks"]],['Learning',['blocks','My Blocks'],['track','Material Tracker'],['timer','Study Timer'],['review','Review Scheduler'],['osce','OSCE Preparation']],['Resources',['lib','Material Library'],['notes','My Notes'],['fav','Favorites']],['Reports',['stats','Analytics']],['Preferences',['profile','Profile'],['set','Settings']]];
+const CATS=[['teori','Theory'],['praktikum','Practicum'],['osce','OSCE'],['ujian','Exams'],['tambahan','Tambahan']];
+let tab='overview',month=day().slice(0,7),sday=day(),filt='',sort='order';
+const card=(t,h)=>`<div class="c"><h2>${t}</h2>${h}</div>`;
+const rows=(l,empty)=>l.map(row).join('')||`<p><small>${empty}</small></p>`;
+const due=x=>x.again||x.due&&x.due<=day();
+const todo=a=>a.filter(([b,x])=>due(x)||x.dead&&x.dead<=add(3)&&prog(b,x)<1||x.pri=='High'&&prog(b,x)<1);
+const STD={teori:['PPT Dokter','Les','Kuis','Review'],praktikum:['PPT/Modul','Les','Kuis','Review'],osce:['PPT/Modul','Rangkuman','Praktik Mandiri','Sesuai Waktu','Simulasi']};
+const CN={teori:'TM',praktikum:'Praktikum',osce:'OSCE'},MAP={};
+const newCols=()=>({...structuredClone(STD),ujian:['Selesai'],tambahan:['Selesai']});
+function guess(c,o){let k=o.toLowerCase().trim(),m=c=='osce'?{'ppt dokter':'PPT/Modul','ppt/modul':'PPT/Modul',rangkuman:'Rangkuman',rangkumam:'Rangkuman',mandiri:'Praktik Mandiri','praktik mandiri':'Praktik Mandiri','sesuai waktu':'Sesuai Waktu',simulasi:'Simulasi'}:c=='teori'?{'ppt dokter':'PPT Dokter',les:'Les',kuis:'Kuis',latsol:'Kuis',review:'Review'}:{'ppt dokter':'PPT/Modul','ppt/modul':'PPT/Modul',les:'Les',kuis:'Kuis',latsol:'Kuis',review:'Review'};return m[k]||''}
+const needMig=()=>list().length&&(!M.setup||list().some(b=>b.ver!=2));
+function pairs(){let o={};for(let b of list().filter(b=>b.ver!=2))for(let c in STD)for(let n of b.cols[c]||[]){let it=b.items.filter(x=>x.cat==c);if(!it.length)continue;let r=o[c+'|'+n]??={c,n,blocks:new Set,done:0};r.blocks.add(b.name);r.done+=it.filter(x=>x.checks[n]).length}return Object.entries(o)}
+const migPage=()=>`<h1>Tinjau migrasi checklist</h1><p>Pasangan yang jelas sudah terpilih. Yang ragu diisi "Jangan pindahkan": centang lamanya tetap disimpan dan materinya ditandai perlu konfirmasi.</p>${dl?'<button data-a="backup">Unduh backup dulu</button>':''}${pairs().map(([k,r])=>{let v=MAP[k]??guess(r.c,r.n);return `<div class="c"><b>${CN[r.c]}: ${esc(r.n)}</b> (${r.done} tercentang)<br><small>${[...r.blocks].map(esc).join(', ')}</small><br><select data-map="${esc(k)}"><option value="">Jangan pindahkan</option>${STD[r.c].map(t=>`<option ${v==t?'selected':''}>${t}</option>`).join('')}<option value="+" ${v=='+'?'selected':''}>Pertahankan sebagai checklist tambahan</option></select></div>`}).join('')}<p><button class="p" data-a="migrate">Terapkan dan buat Blok 3–18, OSCE 2–6</button></p>`;
+function migrate(){let map={};for(let [k,r] of pairs()){let v=MAP[k]??guess(r.c,r.n);map[k]=v=='+'?r.n:v}
+for(let b of list().filter(b=>b.ver!=2)){let old=b.cols;b.oldCols=old;b.cols={...newCols(),ujian:old.ujian||['Selesai'],tambahan:old.tambahan||['Selesai']};
+for(let c in STD){for(let n of old[c]||[]){let t=map[c+'|'+n];if(t&&!b.cols[c].includes(t))b.cols[c].push(t)}
+for(let x of b.items.filter(x=>x.cat==c)){x.old=x.checks;x.checks={};let left=[];for(let n in x.old)if(x.old[n]){let t=map[c+'|'+n];t?x.checks[t]=true:left.push(n)}if(left.length)x.confirm=left}}
+b.ver=2;save(b.id)}
+let have=new Set(list().map(b=>b.name.trim().toUpperCase()));
+for(let [w,a,z] of [['Blok',3,18],['OSCE',2,6]])for(let i=a;i<=z;i++)if(!have.has((w+' '+i).toUpperCase())){let id='t_'+w+i;B[id]={id,name:w+' '+i,order:Date.now()+i,ver:2,cols:newCols(),items:[]};save(id)}
+M.setup=1;save('meta')}
+const key=b=>{let n=+(b.name.match(/\d+/)||[])[0];return /^\s*(blok|osce)\s*\d+/i.test(b.name)?(/osce/i.test(b.name)?1000:0)+n:2000+b.order/1e14};
+const bfiles=b=>(b.files||[]).map(f=>`<div class="c"><a href="/_blob/${esc(f.id)}" target="_blank">${esc(f.name)}</a></div>`).join('')+(assets?'<div class="r">Unggah modul blok (PDF) <input type="file" data-bup></div>':'');
+const progress=z=>[...Object.entries(CN).map(([c,t])=>{let y=z.filter(v=>v[1].cat==c);return y.length?`${t} Progress ${pct(y)}%${bar(pct(y))}`:''}),`Overall ${pct(z)}%${bar(pct(z))}`].join('');
+let cm='month',edit='';
+const TYPES=['Belajar','TM','Tutorial','Tugas','Praktikum','OSCE','Ujian','Deadline'],evs=()=>M.ev??=[];
+const iso=d=>new Date(d+'T12:00'),shift=(d,n)=>{let x=iso(d);x.setDate(x.getDate()+n);return day(x)};
+const onDay=d=>evs().filter(e=>e.date==d).sort((a,b)=>a.time.localeCompare(b.time));
+const evRow=e=>`<div class="row" draggable="true" data-ev="${e.id}"><span>${e.done?'<s>'+esc(e.title)+'</s>':esc(e.title)}<br><small>${e.date} ${e.time} ${esc(all().find(z=>z[1].id==e.mat)?.[1].title||B[e.block]?.name||'')}${e.mins?', target '+e.mins+' menit':''}</small></span><span class="tag">${e.type}</span><span class="tag">${e.pri}</span><button data-a="evdone" data-i="${e.id}">${e.done?'Batal selesai':'Selesai'}</button><button data-a="evedit" data-i="${e.id}">Ubah</button><button data-a="evdel" data-i="${e.id}">Hapus</button></div>`;
+const evList=(l,t)=>l.map(evRow).join('')||`<p><small>${t}</small></p>`;
+const opt=(l,v)=>l.map(([k,t])=>`<option value="${esc(k)}" ${k==v?'selected':''}>${esc(t)}</option>`).join('');
+function calPage(){let e=evs().find(x=>x.id==edit)||{date:sday,time:'19:00',title:'',type:'Belajar',pri:'Medium',mins:60},mon=shift(sday,-((iso(sday).getDay()+6)%7)),mine=a=>all().filter(([b,x])=>x.dead==a||x.due==a),body='';
+const cell=(d,l)=>{let n=onDay(d),m=mine(d).length;return `<button data-a="day" data-i="${d}" data-drop="${d}" class="${d==sday?'on':''}">${l}${n.slice(0,3).map(v=>`<br><small>${v.done?'✓ ':''}${esc(v.title.slice(0,14))}</small>`).join('')}${n.length>3?'<br><small>+'+(n.length-3)+'</small>':''}${m?`<br><span class="tag">${m} materi</span>`:''}</button>`};
+if(cm=='month'){let [y,m]=sday.split('-').map(Number),o=(new Date(y,m-1,1).getDay()+6)%7;body=`<div class="c cal">${'Sen Sel Rab Kam Jum Sab Min'.split(' ').map(d=>`<small>${d}</small>`).join('')}${'<span></span>'.repeat(o)}${Array.from({length:new Date(y,m,0).getDate()},(_,i)=>cell(sday.slice(0,8)+String(i+1).padStart(2,'0'),i+1)).join('')}</div>`}
+else if(cm=='week')body=`<div class="g">${[0,1,2,3,4,5,6].map(i=>{let d=shift(mon,i);return cell(d,iso(d).toLocaleDateString('id-ID',{weekday:'short',day:'numeric'}))}).join('')}</div>`;
+return `<h1>My Calendar</h1><div class="r">${[['day','Harian'],['week','Mingguan'],['month','Bulanan']].map(([k,t])=>`<button data-a="cm" data-i="${k}" class="${cm==k?'on':''}">${t}</button>`).join('')}<button data-a="nav" data-i="-1" aria-label="Sebelumnya">‹</button><button data-a="nav" data-i="0">Hari ini</button><button data-a="nav" data-i="1" aria-label="Berikutnya">›</button><input type="date" id="pick" value="${sday}"></div>${body}
+<h2>${iso(sday).toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h2>${evList(onDay(sday),'Belum ada jadwal.')}${rows(mine(sday),'')}
+<div class="c" id="form"><h2>${edit?'Ubah jadwal':'Tambah jadwal'}</h2><div class="r"><input id="et" placeholder="Judul" value="${esc(e.title)}"><input type="date" id="ed" value="${e.date}"><input type="time" id="eh" value="${e.time}"></div><div class="r"><select id="ey">${opt(TYPES.map(t=>[t,t]),e.type)}</select>Prioritas <select id="ep">${opt(['Low','Medium','High'].map(t=>[t,t]),e.pri)}</select>Target menit <input type="number" id="em" value="${e.mins||''}" style="width:80px"></div><div class="r"><select id="ex">${opt([['','Tanpa blok/materi'],...list().filter(b=>!b.arch).flatMap(b=>[[b.id,b.name],...b.items.map(x=>[b.id+'|'+x.id,b.name+': '+x.title])])],e.block?e.block+(e.mat?'|'+e.mat:''):'')}</select></div><button class="p" data-a="evsave">Simpan jadwal</button> ${edit?'<button data-a="evcancel">Batal</button>':''}</div>`}
+ondragstart=e=>{let r=e.target.closest?.('[data-ev]');if(r)e.dataTransfer.setData('text',r.dataset.ev)};
+ondragover=e=>{if(e.target.closest?.('[data-drop]'))e.preventDefault()};
+ondrop=e=>{let c=e.target.closest?.('[data-drop]'),v=evs().find(x=>x.id==e.dataTransfer.getData('text'));if(c&&v){e.preventDefault();v.date=c.dataset.drop;save('meta');draw()}};
+function row([b,x]){let p=Math.round(prog(b,x)*100);return `<button class="row" data-a="mat" data-i="${x.id}"><span>${esc(x.title)}<br><small>${esc(b.name)} ${esc(x.code)}${x.last?', review '+x.last:''}</small></span><span class="tag">${x.pri||'Medium'}</span><small>Paham ${x.und||'-'}</small><span class="tag ${p==100?'ok':''}">${stat(b,x)}</span>${bar(p)}<small>${p}%</small></button>`}
+const week=()=>`<div class="chart">${[6,5,4,3,2,1,0].map(i=>{let v=mins(M.sessions.filter(s=>s.d==add(-i)));return `<div>${v}<i style="height:${Math.min(95,v/M.goal*80)}px"></i>${add(-i).slice(8)}</div>`}).join('')}</div>`;
+const per=(a,c)=>`${c} ${pct(a.filter(z=>z[1].cat==c))}%${bar(pct(a.filter(z=>z[1].cat==c)))}`;
+const blockCards=l=>`<div class="g">${l.map(b=>{let z=b.items.map(x=>[b,x]),p=pct(z),d=z.filter(([b,x])=>prog(b,x)==1).length;return `<button class="c" data-a="block" data-i="${b.id}"><h2>${esc(b.name)}</h2><small>${b.id==M.active?'Blok aktif. ':''}${b.start||'?'} s.d. ${b.end||'?'}</small><b class="n">${p}%</b>${bar(p)}<small>${d} dari ${b.items.length} materi. ${p==100?'Selesai':p?'Berjalan':'Belum mulai'}</small></button>`}).join('')}</div>`;
+function av(){let p=M.prof||{};return p.photo?`<img class="av" src="/_blob/${esc(p.photo)}" alt="Foto profil">`:`<span class="av">${esc((p.name||'K')[0])}</span>`}
+const who=()=>{let p=M.prof||{};return esc([p.prodi||'Pendidikan Dokter',p.sem&&'Semester '+p.sem].filter(Boolean).join(', '))};
+function draw(){
+let a=all(),n=a.filter(z=>due(z[1])).length;
+$('#nav').innerHTML=`<button data-a="menu" aria-label="Buka tutup menu">${ico('menu')}<span><b>MEDTRACK</b></span></button>`+NAV.map(([g,...l])=>`<small>${g}</small>`+l.map(([v,t])=>`<button data-a="go" data-i="${v}" class="${view==v?'on':''}" title="${t}">${ico(v)}<span>${t}</span></button>`).join('')).join('');
+$('#top').innerHTML=`<button data-a="menu" aria-label="Menu">${ico('menu')}</button><input id="q" placeholder="Cari materi atau catatan" value="${esc(q)}"><button data-a="go" data-i="review" aria-label="Notifikasi review">${n} review</button><button data-a="dark">Tema</button><button data-a="go" data-i="profile" aria-label="Profil" style="border:0;padding:0">${av()}</button>`;
+let h='',f=a.find(z=>z[1].id==open),T1=todo(M.active&&B[M.active]?a.filter(z=>z[0].id==M.active||due(z[1])):a);
+if(!list().length&&view!='set')h=card('Belum ada data','<button data-a="go" data-i="set">Pulihkan backup</button>')+'';
+else if(view=='mig')h=migPage();else if(view=='dash'){let days=new Set(M.sessions.map(s=>s.d)),k=0;while(days.has(add(-k-(days.has(day())?0:1))))k++;let hr=new Date().getHours(),td=mins(M.sessions.filter(s=>s.d==day()));
+h=`<div class="r">${av()}<div><h1>Selamat ${hr<11?'pagi':hr<15?'siang':hr<18?'sore':'malam'}, ${esc(M.prof?.name||'Kinasti')}</h1><small>${who()}. ${new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</small></div></div>
+<div class="g">${[['Total blok',list().length],['Materi selesai',a.filter(([b,x])=>prog(b,x)==1).length+'/'+a.length],['Jam belajar',(mins(M.sessions)/60).toFixed(1)],['Study streak',k+' hari']].map(([t,v])=>`<div class="c"><small>${t}</small><b class="n">${v}</b></div>`).join('')}</div>
+<div class="r"><button class="p" data-a="go" data-i="timer">Mulai timer</button><button data-a="go" data-i="blocks">Tambah materi</button><button data-a="go" data-i="lib">Unggah dokumen</button></div>
+${B[M.active]?card('Blok aktif: '+esc(B[M.active].name),progress(B[M.active].items.map(x=>[B[M.active],x]))+`<button data-a="block" data-i="${M.active}">Buka blok</button>`):card('Blok aktif','Belum dipilih. <button data-a="go" data-i="blocks">Pilih blok</button>')}<div class="two"><div>${card("Today's focus",`Target ${td}/${M.goal} menit${bar(Math.min(100,td/M.goal*100))}`+evList(onDay(day()),'Belum ada jadwal hari ini.')+rows(T1.slice(0,5),'Tidak ada yang mendesak. Beri prioritas High atau deadline pada materi.'))}${card('Waktu belajar minggu ini (menit)',week())}</div>
+<div>${card('Progres keseluruhan',`<b class="n">${pct(a)}%</b>${bar(pct(a))}${per(a,'teori')}${per(a,'praktikum')}${per(a,'osce')}`)}${card('Per blok',list().filter(b=>!b.arch&&b.items.length).map(b=>{let p=pct(b.items.map(x=>[b,x]));return `${esc(b.name)} ${p}%${bar(p)}`}).join(''))}${card('Aktivitas terakhir',M.sessions.slice(-4).reverse().map(s=>`<p>${esc(s.title)}<br><small>${s.d}, ${Math.round(s.sec/60)} menit</small></p>`).join('')||'<small>Belum ada sesi.</small>')}</div></div>`}
+else if(view=='blocks'){let l=list().filter(b=>{let p=pct(b.items.map(x=>[b,x]));return filt=='Arsip'?b.arch:!b.arch&&(!filt||(filt=='Selesai'?p==100:p<100))});if(sort=='progres')l.sort((x,y)=>pct(y.items.map(i=>[y,i]))-pct(x.items.map(i=>[x,i])));
+h=`<h1>My Blocks</h1><div class="r"><select id="filt"><option value="">Semua status</option>${['Aktif','Selesai','Arsip'].map(o=>`<option ${filt==o?'selected':''}>${o}</option>`).join('')}</select><select id="sort"><option value="order">Urutan</option><option value="progres" ${sort=='progres'?'selected':''}>Progres</option></select><button class="p" data-a="newb">Tambah blok</button></div>${blockCards(l)}`}
+else if(view=='block'&&B[cur]){let b=B[cur],z=b.items.map(x=>[b,x]),c=CATS.find(k=>k[0]==tab);
+h=`<button data-a="go" data-i="blocks">Kembali</button><h1>${esc(b.name)}</h1><small>${esc(b.desc)}</small>${card('Progres',progress(z))}<div class="r"><button data-a="active" class="p">${M.active==b.id?'Batalkan blok aktif':'Jadikan blok aktif'}</button><button data-a="arch">${b.arch?'Keluarkan dari arsip':'Arsipkan'}</button></div><div class="r">${[['overview','Overview'],...CATS,['docs','Documents'],['notes','Notes']].map(([k,t])=>`<button data-a="tab" data-i="${k}" class="${tab==k?'on':''}">${t}</button>`).join('')}</div>`;
+if(c)h+=rows(z.filter(y=>y[1].cat==tab),'Belum ada materi di kategori ini.')+`<div class="r"><button class="p" data-a="newx" data-i="${tab}">Tambah materi</button><button data-a="newk" data-i="${tab}">Atur checklist</button></div>`;
+else if(tab=='docs')h+=bfiles(b)+files(z);else if(tab=='notes')h+=notes(z);
+else h+=card('Info blok',`<div class="r">Mulai <input type="date" data-bf="start" value="${b.start||''}"> Selesai <input type="date" data-bf="end" value="${b.end||''}"></div><textarea data-bf="desc" placeholder="Deskripsi blok">${esc(b.desc)}</textarea><div class="r"><button data-a="renb">Ubah nama</button><button data-a="delb">Hapus blok</button></div>`)}
+else if(view=='mat'&&f){let [b,x]=f;h=`<button data-a="block" data-i="${b.id}">Kembali ke ${esc(b.name)}</button><h1>${esc(x.title)}</h1><div class="two">${card('Checklist dan catatan',detail(b,x))}<div>${card('Progres',`<b class="n">${Math.round(prog(b,x)*100)}%</b>${stat(b,x)}<br><small>Review berikutnya: ${x.due||'belum dijadwalkan'}</small><div class="r"><button data-a="fav">${x.fav?'Hapus dari favorit':'Jadikan favorit'}</button></div>`)}${card('Riwayat belajar',M.sessions.filter(s=>s.x==x.id).reverse().map(s=>`<p>${s.d}, ${Math.round(s.sec/60)} menit <small>${esc(s.note)}</small></p>`).join('')||'<small>Belum ada sesi.</small>')}</div></div>`}
+else if(view=='track')h='<h1>Material Tracker</h1>'+list().map(b=>`<h2>${esc(b.name)}</h2>`+rows(b.items.map(x=>[b,x]),'Kosong.')).join('');
+else if(view=='search')h='<h1>Hasil pencarian</h1>'+evs().filter(e=>e.title.toLowerCase().includes(q.toLowerCase())).map(evRow).join('')+rows(a.filter(([b,x])=>(b.name+' '+x.title+' '+(x.note||'')+' '+(x.files||[]).map(f=>f.name).join(' ')).toLowerCase().includes(q.toLowerCase())),'Tidak ditemukan.');
+else if(view=='today')h="<h1>Today's Tasks</h1><h2>Jadwal hari ini dan yang terlewat</h2>"+evList(evs().filter(e=>e.date==day()||e.date<day()&&!e.done),'Belum ada jadwal. Tambahkan lewat My Calendar.')+'<h2>Materi prioritas dan review</h2>'+rows(T1,'Tidak ada tugas hari ini.');
+else if(view=='osce')h='<h1>OSCE Preparation</h1>'+rows(a.filter(z=>z[1].cat=='osce'),'Belum ada station.');
+else if(view=='fav')h='<h1>Favorites</h1>'+rows(a.filter(z=>z[1].fav),'Buka materi lalu tekan "Jadikan favorit".');
+else if(view=='lib')h='<h1>Material Library</h1><p><small>Untuk mengunggah, buka materinya lalu pilih Unggah file.</small></p>'+files(a);
+else if(view=='notes')h='<h1>My Notes</h1>'+notes(a);
+else if(view=='cal')h=calPage();
+else if(view=='review')h=`<h1>Review Scheduler</h1><div class="r">Interval (hari) <input id="int" value="${M.int}"></div>`+rows(a.filter(([,x])=>x.due||x.again).sort((p,r)=>(p[1].due||'').localeCompare(r[1].due||'')),'Buka materi lalu tekan "Review selesai".');
+else if(view=='timer')h=`<h1>Study Timer</h1><div class="c" style="text-align:center"><select id="tx">${a.map(([b,x])=>`<option value="${x.id}" ${(T?.x||open)==x.id?'selected':''}>${esc(b.name+': '+x.title)}</option>`).join('')}</select><b id="clk" style="font-size:64px;display:block">0:00</b><div class="r" style="justify-content:center"><select id="mode"><option value="25">Pomodoro 25</option><option value="0">Stopwatch</option><option value="50">Custom</option></select>Target (menit) <input id="tg" type="number" value="${T?T.goal:25}" style="width:80px"></div><button class="p" data-a="start">${T?.since?'Jeda':T?'Lanjut':'Mulai'}</button> <button data-a="stop">Selesai dan simpan</button></div>`;
+else if(view=='stats')h='<h1>Analytics</h1>'+card('7 hari terakhir (menit)',week())+card('Progres per kategori',CATS.map(c=>per(a,c[0])).join(''))+card('Waktu per blok',list().map(b=>`<p>${esc(b.name)}: ${mins(M.sessions.filter(s=>b.items.some(x=>x.id==s.x)))} menit, progres ${pct(b.items.map(x=>[b,x]))}%</p>`).join(''))+card('Pemahaman terendah',rows(a.filter(z=>z[1].und>0).sort((p,r)=>p[1].und-r[1].und).slice(0,5),'Isi tingkat pemahaman pada materi.'));
+else if(view=='profile'){let p=M.prof||{};h=`<h1>Profile</h1><div class="c">${av()}<div class="r">${assets?'<label>Ganti foto (dipotong persegi otomatis) <input type="file" id="photo" accept="image/*"></label>':''}${p.photo?'<button data-a="nophoto">Hapus foto</button>':''}</div><div class="g">${[['name','Nama'],['nim','NIM'],['univ','Universitas'],['fak','Fakultas'],['prodi','Program studi'],['angk','Angkatan'],['sem','Semester'],['bio','Bio']].map(([k,t])=>`<label>${t}<br><input data-pf="${k}" value="${esc(p[k]??{univ:'Universitas Jember',fak:'Kedokteran',prodi:'Pendidikan Dokter'}[k])}"></label>`).join('')}</div></div>`}
+else if(view=='set')h=`<h1>Settings</h1><div id="ext" class="c"></div><div class="c"><div class="r">Target harian (menit) <input id="goal" type="number" value="${M.goal}"></div>${dl?'<button class="p" data-a="backup">Unduh backup</button>':''}<div class="r">Pulihkan backup <input type="file" id="res" accept=".json"></div></div>`;
+else h=`<h1>My Blocks</h1>${blockCards(list())}`;
+if(needMig()&&view!='mig')h=card('Checklist standar belum diterapkan','<button class="p" data-a="go" data-i="mig">Tinjau migrasi</button>')+h;$('#m').innerHTML=h;tick()}
+const files=z=>z.flatMap(([b,x])=>(x.files||[]).map(f=>`<div class="c"><a href="/_blob/${esc(f.id)}" target="_blank">${esc(f.name)}</a><br><button data-a="mat" data-i="${x.id}">${esc(b.name+': '+x.title)}</button></div>`)).join('')||'<p><small>Belum ada file.</small></p>';
+const notes=z=>rows(z.filter(y=>y[1].note),'Belum ada catatan.');
+const elapsed=()=>T?T.sec+(T.since?(Date.now()-T.since)/1000:0):0;
+function keep(){try{localStorage.t=JSON.stringify(T)}catch{}}
+function tick(){let s=Math.floor(elapsed()),e=$('#clk');let t=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(e)e.textContent=t+(T&&T.goal&&s>=T.goal*60?' (target tercapai)':'');document.title=T?.since?t+' belajar':'MEDTRACK'}
+setInterval(tick,1000);
+function ask(label,val,ok){$('#m').insertAdjacentHTML('afterbegin',`<div class="c" id="dlg"><p>${esc(label)}</p>${val!=null?`<input id="dv" value="${esc(val)}">`:''} <button class="p" id="dy">${val!=null?'Simpan':'Ya, lanjutkan'}</button> <button id="dn">Batal</button></div>`);scrollTo(0,0);$('#dy').onclick=()=>{let v=$('#dv')?.value.trim();if(val!=null&&!v)return;$('#dlg').remove();ok(v);draw()};$('#dn').onclick=()=>$('#dlg').remove()}
+const ctx=el=>{let d=el.closest('[data-x]'),b=B[d?.dataset.b];return [b,b?.items.find(x=>x.id==d.dataset.x)]};
+onclick=async e=>{let el=e.target.closest('[data-a]');if(!el||!col)return;let a=el.dataset.a,i=el.dataset.i,b=B[cur];
+if(a=='go'){view=i;q='';if(innerWidth<761)document.body.classList.remove('mini')}else if(a=='menu'){document.body.classList.toggle('mini');return}else if(a=='mat'){view='mat';open=i}else if(a=='tab')tab=i;else if(a=='day')sday=i;else if(a=='block'){view='block';cur=i;tab='overview'}
+else if(a=='dark'){try{localStorage.d=document.documentElement.classList.toggle('d')?1:''}catch{document.documentElement.classList.toggle('d')}return}
+else if(a=='import'){SEED.blocks.forEach(k=>{B[k.id]=structuredClone(k);save(k.id)})}
+else if(a=='newb')return ask('Nama blok baru','',v=>{let id='b_'+uid();B[id]={id,name:v,order:Date.now(),ver:2,cols:newCols(),items:[]};cur=id;view='block';tab='overview';save(id)});
+else if(a=='renb')return ask('Nama blok',b.name,v=>{b.name=v;save(cur)});
+else if(a=='delb')return ask('Hapus '+b.name+' beserta semua materinya?',null,()=>{let id=cur;delete B[id];save(id)});
+else if(a=='newx')return ask('Judul materi','',v=>{b.items.push({id:uid(),code:'',title:v,cat:i,checks:{}});save(cur)});
+else if(a=='newk')return ask('Daftar checklist, pisahkan dengan koma',(b.cols[i]||[]).join(', '),v=>{let old=b.cols[i]||[],nw=[...new Set(v.split(',').map(t=>t.trim()).filter(Boolean))],out=old.filter(t=>!nw.includes(t)),inn=nw.filter(t=>!old.includes(t));if(out.length==1&&inn.length==1)b.items.filter(x=>x.cat==i).forEach(x=>{if(x.checks[out[0]])x.checks[inn[0]]=true});b.cols[i]=nw;save(cur)});
+else if(a=='active'){M.active=M.active==cur?'':cur;save('meta')}
+else if(a=='arch'){b.arch=!b.arch;if(M.active==cur)M.active='';save(cur);save('meta')}
+else if(a=='migrate')return ask('Terapkan migrasi sesuai pilihan di halaman ini?',null,()=>{migrate();view='dash'});
+else if(a=='start'){if(!$('#tx').value)return;T??={x:$('#tx').value,goal:+$('#tg').value||0,sec:0};if(T.since){T.sec=elapsed();T.since=0}else T.since=Date.now();keep()}
+else if(a=='stop'){if(!T)return;let t=T,sec=Math.round(elapsed()),f=all().find(z=>z[1].id==t.x);return ask('Catatan hasil belajar (isi "-" bila kosong)','-',v=>{M.sessions.push({x:t.x,d:day(),time:new Date().toTimeString().slice(0,5),sec,title:f?.[1].title||'',cat:f?.[1].cat||'',note:v});T=null;keep();save('meta')})}
+else if(a=='backup'){try{await dl.save({filename:'backup-belajar-'+day()+'.json',data:JSON.stringify({B,M})})}catch{}return}
+else if(a=='cm')cm=i;else if(a=='nav'){if(!+i)sday=day();else if(cm=='month'){let d=iso(sday.slice(0,8)+'01');d.setMonth(d.getMonth()+ +i);sday=day(d)}else sday=shift(sday,+i*(cm=='week'?7:1))}
+else if(a=='evsave'){let t=$('#et').value.trim(),d=$('#ed').value;if(!t||!d)return alertBox('Isi judul dan tanggal jadwal.');let [bl,mt]=$('#ex').value.split('|'),old=evs().find(v=>v.id==edit),v={id:edit||uid(),title:t,date:d,time:$('#eh').value,type:$('#ey').value,pri:$('#ep').value,mins:+$('#em').value||0,block:bl||'',mat:mt||'',done:old?.done||false};M.ev=[...evs().filter(x=>x.id!=v.id),v];edit='';sday=d;save('meta')}
+else if(a=='evdone'){let v=evs().find(x=>x.id==i);v.done=!v.done;save('meta')}
+else if(a=='evedit'){edit=i;view='cal';sday=evs().find(x=>x.id==i).date;draw();$('#form').scrollIntoView();return}
+else if(a=='evcancel')edit='';
+else if(a=='evdel')return ask('Hapus jadwal ini?',null,()=>{M.ev=evs().filter(x=>x.id!=i);if(edit==i)edit='';save('meta')});
+else if(a=='nophoto')return ask('Hapus foto profil?',null,()=>{assets?.delete(M.prof.photo).catch(()=>{});delete M.prof.photo;save('meta')});else if(a=='fav'){let [k,x]=all().find(z=>z[1].id==open);x.fav=!x.fav;save(k.id)}else{let [k,x]=ctx(el);if(a=='renx')return ask('Judul materi',x.title,v=>{x.title=v;save(k.id)});if(a=='confirmed'){delete x.confirm;save(k.id)}else if(a=='review'){x.rev=(x.rev||0)+1;x.last=day();x.again=false;x.due=x.rev>M.int.length?'':add(M.int[x.rev-1]);save(k.id)}
+else if(a=='study'){if(!T)T={x:x.id,goal:25,sec:0,since:Date.now()};keep();view='timer'}
+else if(a=='delx')return ask('Hapus materi "'+x.title+'"?',null,()=>{k.items=k.items.filter(y=>y!=x);save(k.id)});
+else if(a=='unfile')return ask('Hapus file ini?',null,()=>{x.files=x.files.filter(f=>f.id!=i);save(k.id);assets?.delete(i).catch(()=>{})})}
+draw()};
+onkeydown=e=>{if(e.key=='Enter'&&e.target.matches('[role=button]'))e.target.click()};
+onchange=async e=>{let t=e.target;
+if(t.id=='int'){M.int=t.value.split(',').map(Number).filter(n=>n>0);save('meta')}
+else if(t.id=='goal'){M.goal=+t.value||120;save('meta')}
+else if(t.id=='q'){q=t.value;view=q?'search':'dash';draw()}
+else if(t.id=='filt'){filt=t.value;draw()}else if(t.id=='sort'){sort=t.value;draw()}else if(t.id=='month'&&t.value){month=t.value;draw()}else if(t.id=='pick'&&t.value){sday=t.value;draw()}else if(t.id=='mode'){$('#tg').value=t.value}
+else if(t.dataset.map!=null)MAP[t.dataset.map]=t.value;else if('bup' in t.dataset){let f=t.files[0];try{let r=await assets.upload(f);(B[cur].files??=[]).push({id:r.id,name:f.name});save(cur);draw()}catch(e){alertBox('Unggah gagal: '+(e.message||e.code))}}
+else if(t.dataset.bf){B[cur][t.dataset.bf]=t.value;save(cur)}
+else if(t.dataset.pf){(M.prof??={})[t.dataset.pf]=t.value;save('meta')}
+else if(t.id=='photo'){try{let im=await createImageBitmap(t.files[0]),n=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=320;c.getContext('2d').drawImage(im,(im.width-n)/2,(im.height-n)/2,n,n,0,0,320,320);let r=await assets.upload(await new Promise(o=>c.toBlob(o,'image/jpeg',.85)));(M.prof??={}).photo=r.id;save('meta');draw()}catch{alertBox('Foto gagal diunggah.')}}
+else if(t.id=='res'){try{let d=JSON.parse(await t.files[0].text());if(!d.B||!d.M)throw 0;ask('Ganti seluruh data dengan isi backup ini?',null,()=>{let old=Object.keys(B);B=d.B;M=d.M;new Set([...old,...Object.keys(B)]).forEach(save);save('meta')})}catch{alertBox('File backup tidak valid.')}}
+else if(t.closest('[data-x]')){let [b,x]=ctx(t);
+if('up' in t.dataset){let f=t.files[0];t.disabled=true;try{let r=await assets.upload(f);(x.files??=[]).push({id:r.id,name:f.name})}catch(err){return alertBox('Unggah gagal (format PPT/DOC/XLS belum didukung, simpan sebagai PDF): '+(err.message||err.code))}}
+else if(t.dataset.k!=null)x.checks[t.dataset.k]=t.checked;else x[t.dataset.f]=t.type=='checkbox'?t.checked:t.value;
+save(b.id);if(t.tagName!='TEXTAREA')draw()}};
+let nt;oninput=e=>{let t=e.target;if(t.dataset.f=='note'){let [b,x]=ctx(t);x.note=t.value;clearTimeout(nt);nt=setTimeout(()=>save(b.id),900)}};
+(async()=>{try{let db=await claude.use('db'),user=await claude.use('user');assets=await claude.use('assets');dl=await claude.use('downloads');let id=await user.id(),c=db.collection('data/users/'+id),s=await c.get();
+if(!s.docs.length&&s.metadata?.fromCache)throw Error('server belum terjangkau');
+s.docs.forEach(d=>{let v=structuredClone(d.data());d.id=='meta'?M=v:B[d.id]=v});col=c;try{if(localStorage.d)document.documentElement.classList.add('d')}catch{}try{T=JSON.parse(localStorage.t||'null')}catch{}draw()}catch(e){$('#m').textContent='Data tidak dapat dimuat. Periksa koneksi, konfigurasi Supabase, dan status login. Jika masalah berlanjut, hubungi pengelola aplikasi.'}})();
+</script>
+<script src="https://accounts.google.com/gsi/client" async></script><script src="gcal.js"></script></body></html>
